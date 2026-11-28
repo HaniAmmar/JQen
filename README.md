@@ -369,6 +369,7 @@ Full template syntax: [Qentem-Engine/Template.md](https://github.com/HaniAmmar/Q
    git submodule update --init
    mkdir -p Build
    em++ -std=c++17 -Oz --closure 1 -flto=auto -fno-rtti -fno-exceptions \
+     -s ALLOW_MEMORY_GROWTH=1 \
      -s FILESYSTEM=0 \
      -s MODULARIZE=1 \
      -s EXPORT_NAME="JQenModule" \
@@ -396,8 +397,8 @@ Prebuilt files are on the [JQen Releases](https://github.com/HaniAmmar/JQen/rele
    git submodule update --init
    mkdir -p Build
    em++ -std=c++17 -Os --closure 1 -flto=auto -fno-exceptions -D JQEN_ENABLE_TESTS \
-     -s FILESYSTEM=0 \
      -s ALLOW_MEMORY_GROWTH=1 \
+     -s FILESYSTEM=0 \
      -s MODULARIZE=1 \
      -s EXPORT_NAME="JQenModule" \
      -s EXPORTED_FUNCTIONS="['_JQenRender', '_JQenRunTests']" \

@@ -17,6 +17,7 @@ Render templates in the browser with a C++ engine compiled to WebAssembly. Varia
   - [Loop](#loop)
   - [If Condition](#if-condition)
 - [Escaping and Security](#escaping-and-security)
+- [Template Caching](#template-caching)
 - [Page Example](#page-example)
 - [Reference](#reference)
 - [Build WASM](#build-wasm)
@@ -50,7 +51,7 @@ Unlike JavaScript template engines that rely on dynamic evaluation, JQen parses 
 
 ## Quick Start
 
-1. Download `JQen.js` and `JQen.wasm` from [JQen Releases](https://github.com/HaniAmmar/JQen/releases) and keep them in the same folder. You can also [build them yourself](#build-wasm).
+1. Download `JQen.tar.gz` from [JQen Releases](https://github.com/HaniAmmar/JQen/releases) and extract it. It contains `JQen.js` and `JQen.wasm`, which must stay in the same folder. You can also [build them yourself](#build-wasm).
 
 2. Serve that folder over HTTP. Browsers do not load WebAssembly from `file://`:
 
@@ -79,6 +80,8 @@ A deferred script has run by the time `DOMContentLoaded` fires, which is why eve
 
 ## Usage
 
+Each example is followed by the HTML that `JQenRender` returns, with blank lines removed for readability.
+
 ### Live Testing
 
 JQen templates can be tested live at [JQen Tool](https://haniammar.github.io/JQen-Tool).
@@ -105,10 +108,12 @@ document.addEventListener("DOMContentLoaded", () => {
         //
         // name is optional. When you pass one, the parsed template is cached
         // under that name and reused by later renders with the same name
-        // (up to 3.5x faster in our benchmarks).
+        // (roughly 2x faster in our measurements, see Template Caching below)
         //   - The data can be different on every render. Only the parsed template
         //     is cached, never the output.
-        //   - Never change the template text under an existing name.
+        //   - Never change the template text under an existing name. The cached
+        //     tags no longer match, and the result is garbled output or a
+        //     "memory access out of bounds" error.
         //   - Use a small, fixed set of names. Cached entries are never evicted.
         //   - The cache lives in memory for the current page load only.
         //
@@ -119,6 +124,16 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 });
 ```
+
+Output:
+
+```html
+<div>Qentem</div>
+<div>JQen</div>
+<div>77</div>
+```
+
+<!-- TODO: link the benchmark behind the 3.5x figure, or say what it compares. -->
 
 ---
 
@@ -145,6 +160,16 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 ```
 
+Output:
+
+```html
+<div>0.1+0.2 is: 0.3</div>
+<div>1+4*2+1 = 10; (1+8+1)</div>
+<div>6^2 = 36</div>
+<div>1+3 = 4</div>
+<div>9 % 5 = 4</div>
+```
+
 ---
 
 ### Inline If
@@ -166,6 +191,14 @@ document.addEventListener("DOMContentLoaded", () => {
             JQenRender(template, data, "Inline If Example");
     });
 });
+```
+
+Output:
+
+```html
+<div>3</div>
+<div>1</div>
+<div>Qentem!</div>
 ```
 
 ---
@@ -225,6 +258,16 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 ```
 
+Output:
+
+```html
+    <div>value1 value2 value3 value4</div>
+    <div>value5 value6 value7 value8</div>
+<br />
+    <div>value10 value20 value30 value40</div>
+    <div>value100 value200 value300 value400</div>
+```
+
 Grouping and sorting are covered in the [template reference](#reference).
 
 ---
@@ -273,13 +316,84 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 ```
 
+Output:
+
+```html
+<div>Zero!</div>
+<div>Not 0 but 1.</div>
+<div>Two!</div>
+<div>3</div>
+```
+---
+
+## Template Caching
+
+Pass a name as the third argument and JQen caches the parsed template under that name. Later renders with the same name skip the parsing step.
+
+```js
+JQenRender(template, data, "Students Example");
+```
+
+- **The data can change on every render.** Only the parsed template is cached, never the output.
+- **A name must always map to the same template text.** Reusing a name with different text produces garbled output or a `memory access out of bounds` error.
+- **Use a small, fixed set of names.** Cached entries are never evicted.
+- **The cache lives in memory for the current page load only.** A refresh starts empty.
+- **For a one-off render, leave the name out:** `JQenRender(template, data)`.
+
+### Performance
+
+Caching saves the template parsing step. The JSON data is still parsed and the output is still rendered on every call, so the gain depends on how heavy the template is compared to the data.
+
+| Template | Renders | Uncached | Cached | Speedup |
+| --- | --- | --- | --- | --- |
+| Students example (nested loops, `if`/`elseif`) | 20,000 | 578 ms | 324 ms | 1.8x |
+| 60 `<if>` blocks (4.8 KB template, small data) | 5,000 | 393 ms | 174 ms | 2.3x |
+
+Measured with the 2.7.5 build under Node.js 22. Browsers and hardware differ:
+
+```js
+LoadJQenRender().then((JQenRender) => {
+    const runs = 5000;
+
+    const time = (name) => {
+        const start = performance.now();
+        for (let i = 0; i < runs; i++) {
+            JQenRender(template, data, name);
+        }
+        return performance.now() - start;
+    };
+
+    JQenRender(template, data, "bench"); // fill the cache first
+    const uncached = time();
+    const cached = time("bench");
+
+    console.log(`uncached: ${uncached.toFixed(0)} ms, cached: ${cached.toFixed(0)} ms`);
+});
+```
+
 ---
 
 ## Escaping and Security
 
-- **Data is escaped.** Variable output is HTML-escaped by default, so values from your JSON cannot inject markup. Raw (unescaped) output exists for when you need it, but only use it with data you trust. The tag for it is in the [template reference](#reference).
+- **Data is escaped.** Variable output is HTML-escaped by default, so values from your JSON cannot inject markup. Use `{raw:...}` when you need unescaped output, and only with data you trust.
 - **The template is not escaped.** Whatever you write in a template reaches `innerHTML` as-is. Never build a template from user input.
 - **No code execution.** Templates are parsed and rendered by the C++ engine, with no `eval()` involved.
+
+With `{"x":"<b>\"hi\"</b> & 'yo'"}` as the data:
+
+```js
+const template = `
+<p>{var:x}</p>
+<p>{raw:x}</p>
+`;
+```
+
+Output:
+
+```html
+<p>&lt;b&gt;&quot;hi&quot;&lt;/b&gt; &amp; &apos;yo&apos;</p>
+<p><b>"hi"</b> & 'yo'</p>
+```
 
 ---
 

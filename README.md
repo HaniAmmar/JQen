@@ -1,41 +1,79 @@
+# JQen
+
+Render templates in the browser with a C++ engine compiled to WebAssembly. Variables, loops, conditions, and math, all driven by JSON data.
+
+**[Try it live in the JQen Tool](https://haniammar.github.io/JQen-Tool)**
+
 ## Table of Contents
 
--   [What is JQen?](#what-is-jqen)
--   [Features](#features)
--   [Usage](#usage)
-    -   [Live Testing](#live-testing)
-    -   [Variable](#variable)
-    -   [Math](#math)
-    -   [Inline If](#inline-if)
-    -   [Loop](#loop)
-    -   [If Condition](#if-condition)
--   [Page Example](#page-example)
--   [Reference](#reference)
--   [Build WASM](#build-wasm)
--   [License](#license)
+- [What is JQen?](#what-is-jqen)
+- [Features](#features)
+- [Quick Start](#quick-start)
+- [Usage](#usage)
+  - [Live Testing](#live-testing)
+  - [Variable](#variable)
+  - [Math](#math)
+  - [Inline If](#inline-if)
+  - [Loop](#loop)
+  - [If Condition](#if-condition)
+- [Escaping and Security](#escaping-and-security)
+- [Page Example](#page-example)
+- [Reference](#reference)
+- [Build WASM](#build-wasm)
+- [Test](#test)
+- [License](#license)
 
 ---
 
 ## What is JQen?
 
-JQen is a WebAssembly-based template engine for browser environments. It uses the core rendering logic from Qentem Engine, allowing JavaScript applications to render templates using structured JSON data with minimal overhead.
+JQen is a WebAssembly-based template engine for browser environments. It uses the core rendering logic from [Qentem Engine](https://github.com/HaniAmmar/Qentem-Engine), allowing JavaScript applications to render templates using structured JSON data with minimal overhead.
 
-Unlike JavaScript template engines that rely on dynamic evaluation, JQen parses and renders templates through a controlled C++ engine, improving performance, consistency, and security.
+Unlike JavaScript template engines that rely on dynamic evaluation, JQen parses and renders templates through a controlled C++ engine, improving performance and consistency.
 
 ---
 
 ## Features
 
-* Fast template rendering written in C++ and compiled to WebAssembly.
-* Low memory footprint.
-* Safe template evaluation without `eval()` or arbitrary code execution.
-* Automatic HTML escaping for variable output.
-* Raw output support when escaping is not needed.
-* Nested loops with grouping and sorting support.
-* Conditional rendering with nested and inline conditions.
-* Built-in arithmetic operations through math tags.
-* JSON-based rendering input.
-* Consistent behavior across platforms through the shared Qentem Engine core.
+- Fast template rendering written in C++ and compiled to WebAssembly.
+- Low memory footprint.
+- Safe template evaluation without `eval()` or arbitrary code execution.
+- Automatic HTML escaping for variable output.
+- Raw output support when escaping is not needed.
+- Nested loops with grouping and sorting support.
+- Conditional rendering with nested and inline conditions.
+- Built-in arithmetic operations through math tags.
+- JSON-based rendering input.
+- Consistent behavior across platforms through the shared Qentem Engine core.
+
+---
+
+## Quick Start
+
+1. Download `JQen.js` and `JQen.wasm` from [JQen Releases](https://github.com/HaniAmmar/JQen/releases) and keep them in the same folder. You can also [build them yourself](#build-wasm).
+
+2. Serve that folder over HTTP. Browsers do not load WebAssembly from `file://`:
+
+   ```shell
+   python3 -m http.server
+   ```
+
+3. Load `JQen.js` with `defer`, then call `LoadJQenRender()` once the page has loaded:
+
+   ```html
+   <div id="container"></div>
+   <script src="JQen.js" defer></script>
+   <script>
+       document.addEventListener("DOMContentLoaded", () => {
+           LoadJQenRender().then((JQenRender) => {
+               document.getElementById("container").innerHTML =
+                   JQenRender("<div>{var:name}</div>", '{"name":"JQen"}');
+           });
+       });
+   </script>
+   ```
+
+A deferred script has run by the time `DOMContentLoaded` fires, which is why every example waits for it. `LoadJQenRender()` starts the WebAssembly module and returns a promise for the render function. Call it once and reuse the function. The template and the data are both strings, and the data must be JSON.
 
 ---
 
@@ -58,20 +96,27 @@ const template = `
 <div>{var:sub-list2[0]}</div>
 `;
 
-const data = '{"v1":"Qentem","sub-list1":{"sv1":"BQen"},"sub-list2":[77]}';
+const data = '{"v1":"Qentem","sub-list1":{"sv1":"JQen"},"sub-list2":[77]}';
 
-document.addEventListener("DOMContentLoaded", async () => {
-    // This call initializes the WebAssembly module.
-    // invoking LoadJQenRender() again would reinitialize the module,
-    // which is inefficient and unnecessary. Instead, cache and reuse
-    // the returned JQenRender() function for all rendering tasks.
-    const JQenRender = await LoadJQenRender();
-
-    // Call the renderer with the given template, data, and an optional name.
-    // It returns the rendered HTML string, which we insert into the container element.
-    // If a name is passed (e.g., "home_page"), the template will be cached and reused,
-    // significantly improving performance — up to **3.5× faster** on repeated renders.
-    document.getElementById("container").innerHTML = JQenRender(template, data, "Variables Example");
+document.addEventListener("DOMContentLoaded", () => {
+    LoadJQenRender().then((JQenRender) => {
+        // JQenRender(template, data, name) returns the rendered HTML as a string,
+        // which we insert into the container element.
+        //
+        // name is optional. When you pass one, the parsed template is cached
+        // under that name and reused by later renders with the same name
+        // (up to 3.5x faster in our benchmarks).
+        //   - The data can be different on every render. Only the parsed template
+        //     is cached, never the output.
+        //   - Never change the template text under an existing name.
+        //   - Use a small, fixed set of names. Cached entries are never evicted.
+        //   - The cache lives in memory for the current page load only.
+        //
+        // This page renders once, so the name only shows the option.
+        // For a one-off render, leave it out: JQenRender(template, data)
+        document.getElementById("container").innerHTML =
+            JQenRender(template, data, "Variable Example");
+    });
 });
 ```
 
@@ -92,9 +137,11 @@ const template = `
 
 const data = '{"one":1,"two":2,"three":3,"four":4}';
 
-document.addEventListener("DOMContentLoaded", async () => {
-    const JQenRender = await LoadJQenRender();
-    document.getElementById("container").innerHTML = JQenRender(template, data, "Math Example");
+document.addEventListener("DOMContentLoaded", () => {
+    LoadJQenRender().then((JQenRender) => {
+        document.getElementById("container").innerHTML =
+            JQenRender(template, data, "Math Example");
+    });
 });
 ```
 
@@ -113,9 +160,11 @@ const template = `
 
 const data = '{"one":"1","two":"2","three":"3","name":"Qentem"}';
 
-document.addEventListener("DOMContentLoaded", async () => {
-    const JQenRender = await LoadJQenRender();
-    document.getElementById("container").innerHTML = JQenRender(template, data, "Inline If Example");
+document.addEventListener("DOMContentLoaded", () => {
+    LoadJQenRender().then((JQenRender) => {
+        document.getElementById("container").innerHTML =
+            JQenRender(template, data, "Inline If Example");
+    });
 });
 ```
 
@@ -168,11 +217,15 @@ const data = `
     ]
 }`;
 
-document.addEventListener("DOMContentLoaded", async () => {
-    const JQenRender = await LoadJQenRender();
-    document.getElementById("container").innerHTML = JQenRender(template, data, "Loop Example");
+document.addEventListener("DOMContentLoaded", () => {
+    LoadJQenRender().then((JQenRender) => {
+        document.getElementById("container").innerHTML =
+            JQenRender(template, data, "Loop Example");
+    });
 });
 ```
+
+Grouping and sorting are covered in the [template reference](#reference).
 
 ---
 
@@ -212,103 +265,89 @@ Not zero or one or two.
 
 const data = "[0,1,2,3]";
 
-document.addEventListener("DOMContentLoaded", async () => {
-    const JQenRender = await LoadJQenRender();
-    document.getElementById("container").innerHTML = JQenRender(template, data, "If Example");
+document.addEventListener("DOMContentLoaded", () => {
+    LoadJQenRender().then((JQenRender) => {
+        document.getElementById("container").innerHTML =
+            JQenRender(template, data, "If Example");
+    });
 });
 ```
 
 ---
 
+## Escaping and Security
+
+- **Data is escaped.** Variable output is HTML-escaped by default, so values from your JSON cannot inject markup. Raw (unescaped) output exists for when you need it, but only use it with data you trust. The tag for it is in the [template reference](#reference).
+- **The template is not escaped.** Whatever you write in a template reaches `innerHTML` as-is. Never build a template from user input.
+- **No code execution.** Templates are parsed and rendered by the C++ engine, with no `eval()` involved.
+
+---
+
 ## Page Example
 
-A complete HTML page using JQen:
+A complete HTML page using JQen. Data is passed as a JSON string, so a JavaScript object goes through `JSON.stringify` first:
 
 ```html
 <!DOCTYPE html>
-<html>
-    <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <link rel="stylesheet" type="text/css" href="style.css" />
-        <title>JQen Page Example</title>
-    </head>
+<html lang="en">
 
-    <body>
-        <div id="container">
-            <fieldset>
-                <legend>Template:</legend>
-                <textarea id="template_txt" cols="80" rows="18"></textarea>
-            </fieldset>
-            <fieldset>
-                <legend>JSON:</legend>
-                <textarea id="json_txt" cols="80" rows="18"></textarea>
-            </fieldset>
-            <br />
-            <fieldset>
-                <legend>Result:</legend>
-                <textarea id="rendered_txt" cols="80" rows="18"></textarea>
-            </fieldset>
-            <br />
-            <br />
-            <button id="render">Render Template</button>
-        </div>
-        <script src="JQen.js" defer></script>
-        <script type="text/javascript">
-            "use strict";
-            (function () {
-                const rt = document.getElementById("rendered_txt"),
-                    tt = document.getElementById("template_txt"),
-                    jt = document.getElementById("json_txt");
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>JQen Page Example</title>
+</head>
 
-                tt.value = `<h2>Students' list:</h2>
-<loop value="department_val">
-    <h3>Major: {var:department_val[major]}</h3>
-    <ul>
-    <loop set="department_val[students]" value="student_val">
-        <li>
-            <span>Name: {var:student_val[Name]}</span>
-            <span>
-                GPA: {var:student_val[GPA]}
-                <if case="{var:student_val[GPA]} < 2.5"> (Inform adviser!)
-                <else if case="{var:student_val[GPA]} >= 3.5"> (President's List!)
-                <elseif case='{var:student_val[GPA]} >= 3.0'> (Dean's List!)
-                </if>
-            </span>
-        </li>
-    </loop>
-    </ul>
-</loop>`;
+<body>
+    <div id="container"></div>
+    <script src="JQen.js" defer></script>
+    <script>
+        const template = `<h2>Students' list:</h2>
+        <loop value="department_val">
+            <h3>Major: {var:department_val[major]}</h3>
+            <ul>
+            <loop set="department_val[students]" value="student_val">
+                <li>
+                    <span>Name: {var:student_val[Name]}</span>
+                    <span>
+                        GPA: {var:student_val[GPA]}
+                        <if case="{var:student_val[GPA]} < 2.5"> (Inform adviser!)
+                        <elseif case="{var:student_val[GPA]} >= 3.5" /> (President's List!)
+                        <elseif case="{var:student_val[GPA]} >= 3.0" /> (Dean's List!)
+                        </if>
+                    </span>
+                </li>
+            </loop>
+            </ul>
+        </loop>`;
 
-                jt.value = `[
-    {
-        "major": "Computer Science 🖥️",
-        "students": [
-            { "Name": "Student1", "GPA": 3.2 },
-            { "Name": "Student2", "GPA": 3.8 },
-            { "Name": "Student3", "GPA": 2.8 }
-        ]
-    },
-    {
-        "major": "Math 📐",
-        "students": [
-            { "Name": "Student4", "GPA": 3.0 },
-            { "Name": "Student5", "GPA": 2.5 },
-            { "Name": "Student6", "GPA": 2.4 }
-        ]
-    }
-]`;
+        const data = [
+            {
+                'major': 'Computer Science',
+                'students': [
+                    { 'Name': 'Student1', 'GPA': 3.2 },
+                    { 'Name': 'Student2', 'GPA': 3.8 },
+                    { 'Name': 'Student3', 'GPA': 2.8 }
+                ]
+            },
+            {
+                'major': 'Math',
+                'students': [
+                    { 'Name': 'Student4', 'GPA': 3.0 },
+                    { 'Name': 'Student5', 'GPA': 2.5 },
+                    { 'Name': 'Student6', 'GPA': 2.4 }
+                ]
+            }
+        ];
 
-                document.addEventListener("DOMContentLoaded", async () => {
-                    const JQenRender = await LoadJQenRender();
+        document.addEventListener("DOMContentLoaded", () => {
+            LoadJQenRender().then((JQenRender) => {
+                document.getElementById("container").innerHTML =
+                    JQenRender(template, JSON.stringify(data), "Students Example");
+            });
+        });
+    </script>
+</body>
 
-                    document.getElementById("render").addEventListener("click", () => {
-                        rt.value = JQenRender(tt.value, jt.value);
-                    });
-                });
-            })();
-        </script>
-    </body>
 </html>
 ```
 
@@ -323,24 +362,54 @@ Full template syntax: [Qentem-Engine/Template.md](https://github.com/HaniAmmar/Q
 ## Build WASM
 
 1. **Install [Emscripten](https://emscripten.org/docs/getting_started/downloads.html)**
+
 2. **Build:**
 
-```shell
-git submodule update --init
-mkdir Build
-em++ -std=c++17 -Oz --closure 1 -flto=auto -fno-exceptions \
-  -s MODULARIZE=1 \
-  -s EXPORT_NAME="JQenModule" \
-  -s EXPORTED_FUNCTIONS="['_JQenRender']" \
-  -s EXPORTED_RUNTIME_METHODS="['cwrap','lengthBytesUTF8']" \
-  --extern-post-js ./Source/JQenPost.js \
-  -I ./qentem/Include \
-  -o Build/JQen.js \
-  ./Source/QLib.cpp
-```
+   ```shell
+   git submodule update --init
+   mkdir -p Build
+   em++ -std=c++17 -Oz --closure 1 -flto=auto -fno-rtti -fno-exceptions \
+     -s FILESYSTEM=0 \
+     -s MODULARIZE=1 \
+     -s EXPORT_NAME="JQenModule" \
+     -s EXPORTED_FUNCTIONS="['_JQenRender']" \
+     -s EXPORTED_RUNTIME_METHODS="['cwrap','lengthBytesUTF8']" \
+     --extern-post-js ./Source/JQenPost.js \
+     -I ./qentem/Include \
+     -o Build/JQen.js \
+     ./Source/QLib.cpp
+   ```
 
--   Compiled WASM files and releases:
-    [JQen Releases](https://github.com/HaniAmmar/JQen/releases)
+The build produces `Build/JQen.js` and `Build/JQen.wasm`. Keep the two files together.
+
+Prebuilt files are on the [JQen Releases](https://github.com/HaniAmmar/JQen/releases) page.
+
+---
+
+## Test
+
+1. **Install [Emscripten](https://emscripten.org/docs/getting_started/downloads.html)**
+
+2. **Build:**
+
+   ```shell
+   git submodule update --init
+   mkdir -p Build
+   em++ -std=c++17 -Os --closure 1 -flto=auto -fno-exceptions -D JQEN_ENABLE_TESTS \
+     -s FILESYSTEM=0 \
+     -s ALLOW_MEMORY_GROWTH=1 \
+     -s MODULARIZE=1 \
+     -s EXPORT_NAME="JQenModule" \
+     -s EXPORTED_FUNCTIONS="['_JQenRender', '_JQenRunTests']" \
+     -s EXPORTED_RUNTIME_METHODS="['cwrap','lengthBytesUTF8']" \
+     --extern-post-js ./Source/JQenPost.js \
+     -I ./qentem/Include \
+     -I ./qentem/Tests \
+     -o Build/JQen.js \
+     ./Source/QLib.cpp
+   ```
+
+3. **Run the tests:** serve the folder that contains [Examples/test.html](https://github.com/HaniAmmar/JQen/blob/main/Examples/test.html) and the built `JQen.js` and `JQen.wasm`, then open `test.html` in a browser. The page loads over HTTP, not `file://`.
 
 ---
 

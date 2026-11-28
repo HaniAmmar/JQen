@@ -62,6 +62,9 @@ extern "C" const char *JQenRender(const char *content, unsigned int content_leng
 
 #ifdef JQEN_ENABLE_TESTS
 extern "C" const char *JQenRunTests() {
+    auto &ss = Qentem::QConsole::GetBuffer();
+    ss.Clear();
+
     Qentem::QConsole::DisableOutput();
     Qentem::QConsole::IsColored() = false;
 
@@ -69,7 +72,6 @@ extern "C" const char *JQenRunTests() {
     Qentem::Test::RunTests();
     Qentem::QTest::PrintMemoryStatus();
 
-    auto &ss = Qentem::QConsole::GetBuffer();
     ss.InsertNull();
 
     return ss.First();

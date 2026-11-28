@@ -1,9 +1,8 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
     <meta charset="utf-8">
-    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
     <title>JQen If Example</title>
 </head>
 
@@ -42,9 +41,11 @@ Not zero or one or two.
 
         const data = "[0,1,2,3]";
 
-        document.addEventListener("DOMContentLoaded", async () => {
-            const JQenRender = await LoadJQenRender();
-            document.getElementById("container").innerHTML = JQenRender(template, data, "If Example");
+        document.addEventListener("DOMContentLoaded", () => {
+            LoadJQenRender().then((JQenRender) => {
+                document.getElementById("container").innerHTML =
+                    JQenRender(template, data, "If Example");
+            });
         });
     </script>
 </body>

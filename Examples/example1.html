@@ -1,9 +1,8 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
     <meta charset="utf-8">
-    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
     <title>JQen Variables Example</title>
 </head>
 
@@ -17,21 +16,27 @@
 <div>{var:sub-list2[0]}</div>
 `;
 
-        const data = '{"v1":"Qentem","sub-list1":{"sv1":"BQen"},"sub-list2":[77]}';
+        const data = '{"v1":"Qentem","sub-list1":{"sv1":"JQen"},"sub-list2":[77]}';
 
-        document.addEventListener("DOMContentLoaded", async () => {
-            // This call initializes the WebAssembly module.
-            // invoking LoadJQenRender() again would reinitialize the module,
-            // which is inefficient and unnecessary. Instead, cache and reuse
-            // the returned JQenRender() function for all rendering tasks.
-            const JQenRender = await LoadJQenRender();
-
-            // Call the renderer with the given template, data, and an optional name.
-            // It returns the rendered HTML string, which we insert into the container element.
-            // If a name is passed (e.g., "home_page"), the template will be cached and reused,
-            // significantly improving performance — up to **3.5× faster** on repeated renders.
-            document.getElementById("container").innerHTML =
-                JQenRender(template, data, "Variables Example");
+        document.addEventListener("DOMContentLoaded", () => {
+            LoadJQenRender().then((JQenRender) => {
+                // JQenRender(template, data, name) returns the rendered HTML as a string,
+                // which we insert into the container element.
+                //
+                // name is optional. When you pass one, the parsed template is cached
+                // under that name and reused by later renders with the same name
+                // (up to 3.5x faster in our benchmarks).
+                //   - The data can be different on every render. Only the parsed template
+                //     is cached, never the output.
+                //   - Never change the template text under an existing name.
+                //   - Use a small, fixed set of names. Cached entries are never evicted.
+                //   - The cache lives in memory for the current page load only.
+                //
+                // This page renders once, so the name only shows the option.
+                // For a one-off render, leave it out: JQenRender(template, data)
+                document.getElementById("container").innerHTML =
+                    JQenRender(template, data, "Variable Example");
+            });
         });
     </script>
 </body>

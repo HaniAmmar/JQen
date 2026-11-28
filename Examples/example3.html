@@ -1,9 +1,8 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
     <meta charset="utf-8">
-    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
     <title>JQen Inline If Example</title>
 </head>
 
@@ -19,9 +18,11 @@
 
         const data = '{"one":"1","two":"2","three":"3","name":"Qentem"}';
 
-        document.addEventListener("DOMContentLoaded", async () => {
-            const JQenRender = await LoadJQenRender();
-            document.getElementById("container").innerHTML = JQenRender(template, data, "Inline If Example");
+        document.addEventListener("DOMContentLoaded", () => {
+            LoadJQenRender().then((JQenRender) => {
+                document.getElementById("container").innerHTML =
+                    JQenRender(template, data, "Inline If Example");
+            });
         });
     </script>
 </body>

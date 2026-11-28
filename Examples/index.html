@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="stylesheet" type="text/css" href="style.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="style.css">
     <title>JQen Page Example</title>
 </head>
 
@@ -12,30 +12,29 @@
     <div id="container">
         <fieldset>
             <legend>Template:</legend>
-            <textarea id="template_txt" cols="80" rows="18"></textarea>
+            <textarea id="template_txt" cols="80" rows="17" spellcheck="false"></textarea>
         </fieldset>
         <fieldset>
             <legend>JSON:</legend>
-            <textarea id="json_txt" cols="80" rows="18"></textarea>
+            <textarea id="json_txt" cols="80" rows="17" spellcheck="false"></textarea>
         </fieldset>
         <br />
         <fieldset>
             <legend>Result:</legend>
-            <textarea id="rendered_txt" cols="80" rows="18"></textarea>
+            <textarea id="rendered_txt" cols="80" rows="17" readonly spellcheck="false"></textarea>
         </fieldset>
         <br />
         <br />
-        <button id="render">Render Template</button>
+        <button id="render" disabled>Render Template</button>
     </div>
     <script src="JQen.js" defer></script>
-    <script type="text/javascript">
-        "use strict";
-        (function () {
-            const rt = document.getElementById("rendered_txt"),
-                tt = document.getElementById("template_txt"),
-                jt = document.getElementById("json_txt");
+    <script type="module">
+        const rt = document.getElementById("rendered_txt");
+        const tt = document.getElementById("template_txt");
+        const jt = document.getElementById("json_txt");
+        const button = document.getElementById("render");
 
-            tt.value = `<h2>Students' list:</h2>
+        tt.value = `<h2>Students' list:</h2>
 <loop value="department_val">
     <h3>Major: {var:department_val[major]}</h3>
     <ul>
@@ -54,7 +53,7 @@
     </ul>
 </loop>`;
 
-            jt.value = `[
+        jt.value = `[
     {
         "major": "Computer Science 🖥️",
         "students": [
@@ -73,14 +72,16 @@
     }
 ]`;
 
-            document.addEventListener("DOMContentLoaded", async () => {
-                const JQenRender = await LoadJQenRender();
+        try {
+            const JQenRender = await LoadJQenRender();
 
-                document.getElementById("render").addEventListener("click", () => {
-                    rt.value = JQenRender(tt.value, jt.value);
-                });
+            button.addEventListener("click", () => {
+                rt.value = JQenRender(tt.value, jt.value);
             });
-        })();
+            button.disabled = false;
+        } catch (e) {
+            rt.value = `Failed to load JQen: ${e}`;
+        }
     </script>
 </body>
 

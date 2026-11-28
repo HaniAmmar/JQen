@@ -1,9 +1,8 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
     <meta charset="utf-8">
-    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
     <title>JQen Math Example</title>
 </head>
 
@@ -21,9 +20,11 @@
 
         const data = '{"one":1,"two":2,"three":3,"four":4}';
 
-        document.addEventListener("DOMContentLoaded", async () => {
-            const JQenRender = await LoadJQenRender();
-            document.getElementById("container").innerHTML = JQenRender(template, data, "Math Example");
+        document.addEventListener("DOMContentLoaded", () => {
+            LoadJQenRender().then((JQenRender) => {
+                document.getElementById("container").innerHTML =
+                    JQenRender(template, data, "Math Example");
+            });
         });
     </script>
 </body>
